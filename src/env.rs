@@ -19,7 +19,7 @@ fn target_cpp_flags(target: &str) -> Option<&'static str> {
         "riscv64gc-unknown-redox" => Some("-march=rv64gc -mabi=lp64d"),
         // The ARMv7 Redox target is EABI hard-float for Cortex-A7/H3.
         "armv7-unknown-redox" => {
-            Some("-march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=hard")
+            Some("-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard")
         }
         _ => None,
     }
@@ -27,7 +27,7 @@ fn target_cpp_flags(target: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::target_is_64bit;
+    use super::{target_cpp_flags, target_is_64bit};
 
     #[test]
     fn armv7_redox_uses_32_bit_compiler_tuning() {
