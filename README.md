@@ -113,7 +113,6 @@ When building from the Redox build-system checkout, use its generated prefix:
 
 ```sh
 export TARGET=armv7-unknown-redox
-export RUST_TARGET_PATH="$REDOX_ROOT/targets"
 export REDOXER_TOOLCHAIN="$REDOX_ROOT/prefix/armv7-unknown-redox/sysroot"
 redoxer env cargo check --target "$TARGET"
 ```
