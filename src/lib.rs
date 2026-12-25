@@ -187,7 +187,7 @@ pub fn main(args: &[String]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{SUPPORTED_TARGETS, resolve_target};
+    use super::{resolve_target, SUPPORTED_TARGETS};
 
     #[test]
     fn armv7_redox_is_a_supported_cross_target() {
