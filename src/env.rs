@@ -4,8 +4,36 @@ use anyhow::{anyhow, Context};
 
 use crate::{gnu_target, host_target, status_error, target, toolchain};
 
-fn target_is_64bit(target: &'static str) -> bool {
-    !matches!(&target[0..4], "i586" | "i686")
+fn target_is_64bit(target: &str) -> bool {
+    // Keep this whitelist explicit: new 32-bit targets must never inherit
+    // 64-bit-only tuning (such as forced frame pointers) by default.
+    matches!(
+        target.split('-').next(),
+        Some("x86_64" | "aarch64" | "riscv64gc")
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::target_is_64bit;
+
+    #[test]
+    fn armv7_redox_uses_32_bit_compiler_tuning() {
+        assert!(!target_is_64bit("armv7-unknown-redox"));
+    }
+
+    #[test]
+    fn existing_32_bit_redox_targets_remain_32_bit() {
+        assert!(!target_is_64bit("i586-unknown-redox"));
+        assert!(!target_is_64bit("i686-unknown-redox"));
+    }
+
+    #[test]
+    fn existing_64_bit_redox_targets_remain_64_bit() {
+        assert!(target_is_64bit("x86_64-unknown-redox"));
+        assert!(target_is_64bit("aarch64-unknown-redox"));
+        assert!(target_is_64bit("riscv64gc-unknown-redox"));
+    }
 }
 
 fn append_flag(buf: &mut String, flag: &'static str) {
