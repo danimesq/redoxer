@@ -4,8 +4,54 @@ use anyhow::{anyhow, Context};
 
 use crate::{gnu_target, host_target, status_error, target, toolchain};
 
-fn target_is_64bit(target: &'static str) -> bool {
-    !matches!(&target[0..4], "i586" | "i686")
+fn target_is_64bit(target: &str) -> bool {
+    // Keep this whitelist explicit: new 32-bit targets must never inherit
+    // 64-bit-only tuning (such as forced frame pointers) by default.
+    matches!(
+        target.split('-').next(),
+        Some("x86_64" | "aarch64" | "riscv64gc")
+    )
+}
+
+fn target_cpp_flags(target: &str) -> Option<&'static str> {
+    match target {
+        "aarch64-unknown-redox" => Some("-mno-outline-atomics"),
+        "riscv64gc-unknown-redox" => Some("-march=rv64gc -mabi=lp64d"),
+        // The ARMv7 Redox target is EABI hard-float for Cortex-A7/H3.
+        "armv7-unknown-redox" => Some("-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard"),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{target_cpp_flags, target_is_64bit};
+
+    #[test]
+    fn armv7_redox_uses_32_bit_compiler_tuning() {
+        assert!(!target_is_64bit("armv7-unknown-redox"));
+    }
+
+    #[test]
+    fn existing_32_bit_redox_targets_remain_32_bit() {
+        assert!(!target_is_64bit("i586-unknown-redox"));
+        assert!(!target_is_64bit("i686-unknown-redox"));
+    }
+
+    #[test]
+    fn armv7_uses_the_cortex_a7_hard_float_c_abi() {
+        assert_eq!(
+            target_cpp_flags("armv7-unknown-redox"),
+            Some("-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard")
+        );
+    }
+
+    #[test]
+    fn existing_64_bit_redox_targets_remain_64_bit() {
+        assert!(target_is_64bit("x86_64-unknown-redox"));
+        assert!(target_is_64bit("aarch64-unknown-redox"));
+        assert!(target_is_64bit("riscv64gc-unknown-redox"));
+    }
 }
 
 fn append_flag(buf: &mut String, flag: &'static str) {
@@ -114,10 +160,8 @@ pub fn command<S: AsRef<ffi::OsStr>>(program: S) -> anyhow::Result<process::Comm
         "CPPFLAGS"
     };
     let mut cppflags = env::var(cppflags_env).unwrap_or_else(|_| String::new());
-    match target {
-        "aarch64-unknown-redox" => append_flag(&mut cppflags, "-mno-outline-atomics"),
-        "riscv64gc-unknown-redox" => append_flag(&mut cppflags, "-march=rv64gc -mabi=lp64d"),
-        _ => {}
+    if let Some(flags) = target_cpp_flags(target) {
+        append_flag(&mut cppflags, flags);
     }
     if is_lto {
         append_flag(

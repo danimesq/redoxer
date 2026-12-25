@@ -330,6 +330,14 @@ fn installed(program: &str) -> io::Result<bool> {
 }
 
 fn inner(config: &RedoxerExecConfig) -> anyhow::Result<i32> {
+    if target() == "armv7-unknown-redox" {
+        bail!(
+            "ARMv7 Redox execution is not wired into the generic disk/UEFI runner; \
+             build/check cross-compilation is supported, while run/test/exec must use \
+             the H3 SD-image + U-Boot + production-loader acceptance path"
+        );
+    }
+
     let qemu_binary = config
         .qemu_binary
         .as_deref()

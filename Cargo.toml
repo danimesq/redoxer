@@ -4,7 +4,7 @@ version = "0.2.63"
 description = "Method for quickly running programs inside of Redox from a KVM capable OS."
 license = "MIT"
 authors = ["Jeremy Soller <jackpot51@gmail.com>"]
-repository = "https://gitlab.redox-os.org/redox-os/redoxer"
+repository = "https://github.com/danimesq/redoxer"
 edition = "2024"
 
 [dependencies]
