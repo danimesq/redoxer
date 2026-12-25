@@ -18,9 +18,7 @@ fn target_cpp_flags(target: &str) -> Option<&'static str> {
         "aarch64-unknown-redox" => Some("-mno-outline-atomics"),
         "riscv64gc-unknown-redox" => Some("-march=rv64gc -mabi=lp64d"),
         // The ARMv7 Redox target is EABI hard-float for Cortex-A7/H3.
-        "armv7-unknown-redox" => {
-            Some("-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard")
-        }
+        "armv7-unknown-redox" => Some("-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard"),
         _ => None,
     }
 }
