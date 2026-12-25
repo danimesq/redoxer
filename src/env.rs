@@ -13,6 +13,18 @@ fn target_is_64bit(target: &str) -> bool {
     )
 }
 
+fn target_cpp_flags(target: &str) -> Option<&'static str> {
+    match target {
+        "aarch64-unknown-redox" => Some("-mno-outline-atomics"),
+        "riscv64gc-unknown-redox" => Some("-march=rv64gc -mabi=lp64d"),
+        // The ARMv7 Redox target is EABI hard-float for Cortex-A7/H3.
+        "armv7-unknown-redox" => {
+            Some("-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard")
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::target_is_64bit;
@@ -26,6 +38,14 @@ mod tests {
     fn existing_32_bit_redox_targets_remain_32_bit() {
         assert!(!target_is_64bit("i586-unknown-redox"));
         assert!(!target_is_64bit("i686-unknown-redox"));
+    }
+
+    #[test]
+    fn armv7_uses_the_cortex_a7_hard_float_c_abi() {
+        assert_eq!(
+            target_cpp_flags("armv7-unknown-redox"),
+            Some("-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard")
+        );
     }
 
     #[test]
@@ -142,11 +162,8 @@ pub fn command<S: AsRef<ffi::OsStr>>(program: S) -> anyhow::Result<process::Comm
         "CPPFLAGS"
     };
     let mut cppflags = env::var(cppflags_env).unwrap_or_else(|_| String::new());
-    match target {
-        "aarch64-unknown-redox" => append_flag(&mut cppflags, "-mno-outline-atomics"),
-        "armv7-unknown-redox" => append_flag(&mut cppflags, "-march=armv7-a"),
-        "riscv64gc-unknown-redox" => append_flag(&mut cppflags, "-march=rv64gc -mabi=lp64d"),
-        _ => {}
+    if let Some(flags) = target_cpp_flags(target) {
+        append_flag(&mut cppflags, flags);
     }
     if is_lto {
         append_flag(
