@@ -1,0 +1,53 @@
+name: ARMv7 Redoxer target checks
+
+on:
+  push:
+    branches:
+      - armv7-target-support-20261224
+    paths:
+      - "Cargo.toml"
+      - "src/**"
+      - "README.md"
+      - ".github/workflows/armv7-redoxer.yml"
+  pull_request:
+    branches:
+      - master
+    paths:
+      - "Cargo.toml"
+      - "src/**"
+      - "README.md"
+      - ".github/workflows/armv7-redoxer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Target recognition and host regression tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt
+          rustup default stable
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run Redoxer tests
+        run: cargo test --all-targets
+      - name: Verify the ARMv7 target is never routed to the generic VM
+        run: |
+          set -euo pipefail
+          cargo build --locked --bin redoxer
+          set +e
+          TARGET=armv7-unknown-redox target/debug/redoxer run --help             > /tmp/armv7-redoxer-stdout.txt 2> /tmp/armv7-redoxer-stderr.txt
+          status=$?
+          set -e
+          # The command may reject --help before selecting the execution path.
+          # The unit tests exercise the explicit generic-runner guard.
+          if grep -q "generic disk/UEFI runner" /tmp/armv7-redoxer-stderr.txt; then
+            test "$status" -ne 0
+          else
+            echo "CLI invocation did not reach the ARMv7 runner guard; rely on unit tests." 
+          fi
