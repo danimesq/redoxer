@@ -105,6 +105,9 @@ redoxer exec echo hello
 Redoxer recognizes `armv7-unknown-redox` as a 32-bit Redox target. The
 compiler and sysroot must already contain the matching Rust target, GCC/binutils
 and relibc; Redoxer does not manufacture an ARMv7 target toolchain by itself.
+The target ABI is ARMv7-A EABI hard-float (Cortex-A7, VFPv4/NEON).
+Use the matching `armv7-unknown-redox-gcc` and never mix it with a
+soft-float ARM sysroot.
 
 When building from the Redox build-system checkout, use its generated prefix:
 
