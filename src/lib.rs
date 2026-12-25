@@ -18,6 +18,7 @@ const SUPPORTED_TARGETS: &[&str] = &[
     "aarch64-unknown-redox",
     "i586-unknown-redox",
     "i686-unknown-redox",
+    "armv7-unknown-redox",
     "riscv64gc-unknown-redox",
     "x86_64-unknown-linux-relibc",
     "aarch64-unknown-linux-relibc",
@@ -63,24 +64,27 @@ fn usage() {
     process::exit(1);
 }
 
-pub fn target() -> &'static str {
-    let target_from_env = std::env::var("TARGET").unwrap_or_default();
-
-    // Allow compilation for host if explicitly requested
-    if target_from_env == host_target() {
-        return host_target();
+fn resolve_target(target_from_env: &str, host: &'static str) -> &'static str {
+    // An unset TARGET keeps the historical default (x86_64 Redox).
+    if target_from_env.is_empty() {
+        return SUPPORTED_TARGETS[0];
     }
 
-    let index = if SUPPORTED_TARGETS.contains(&&*target_from_env) {
-        SUPPORTED_TARGETS
-            .iter()
-            .position(|t| **t == target_from_env)
-            .unwrap()
-    } else {
-        0usize
-    };
+    // Allow compilation for the host when explicitly requested.
+    if target_from_env == host {
+        return host;
+    }
 
-    SUPPORTED_TARGETS[index]
+    SUPPORTED_TARGETS
+        .iter()
+        .copied()
+        .find(|supported| *supported == target_from_env)
+        .unwrap_or_else(|| panic!("Unsupported Redox target: {target_from_env}"))
+}
+
+pub fn target() -> &'static str {
+    let target_from_env = std::env::var("TARGET").unwrap_or_default();
+    resolve_target(&target_from_env, host_target())
 }
 
 pub fn gnu_target() -> &'static str {
@@ -116,16 +120,21 @@ pub fn host_target() -> &'static str {
         "x86_64"
     } else if cfg!(target_arch = "aarch64") {
         "aarch64"
+    } else if cfg!(target_arch = "arm") {
+        "armv7"
     } else {
         ""
     };
     match (arch, os) {
         ("x86_64", "linux-gnu") => "x86_64-unknown-linux-gnu",
         ("aarch64", "linux-gnu") => "aarch64-unknown-linux-gnu",
+        ("armv7", "linux-gnu") if cfg!(target_abi = "eabihf") => "armv7-unknown-linux-gnueabihf",
+        ("armv7", "linux-gnu") => "armv7-unknown-linux-gnueabi",
         // these are listed so just compilation targeting the host works
         // it doesn't have the official cross compiler toolchain bundled
         ("x86_64", "redox") => "x86_64-unknown-redox",
         ("aarch64", "redox") => "aarch64-unknown-redox",
+        ("armv7", "redox") => "armv7-unknown-redox",
         ("x86_64", "linux-musl") => "x86_64-unknown-linux-musl",
         ("aarch64", "linux-musl") => "aarch64-unknown-linux-musl",
         ("x86_64", "macos") => "x86_64-apple-darwin",
@@ -173,5 +182,33 @@ pub fn main(args: &[String]) {
             _ => usage(),
         },
         None => usage(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SUPPORTED_TARGETS, resolve_target};
+
+    #[test]
+    fn armv7_redox_is_a_supported_cross_target() {
+        assert!(SUPPORTED_TARGETS.contains(&"armv7-unknown-redox"));
+        assert_eq!(
+            resolve_target("armv7-unknown-redox", "x86_64-unknown-linux-gnu"),
+            "armv7-unknown-redox"
+        );
+    }
+
+    #[test]
+    fn unset_target_keeps_the_existing_x86_64_default() {
+        assert_eq!(
+            resolve_target("", "x86_64-unknown-linux-gnu"),
+            "x86_64-unknown-redox"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "Unsupported Redox target")]
+    fn unknown_target_is_not_silently_redirected_to_x86_64() {
+        resolve_target("armv7-unknown-linux-gnueabihf", "x86_64-unknown-linux-gnu");
     }
 }
