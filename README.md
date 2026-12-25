@@ -100,6 +100,26 @@ redoxer test
 redoxer exec echo hello
 ```
 
+## ARMv7 Redox cross-compilation
+
+Redoxer recognizes `armv7-unknown-redox` as a 32-bit Redox target. The
+compiler and sysroot must already contain the matching Rust target, GCC/binutils
+and relibc; Redoxer does not manufacture an ARMv7 target toolchain by itself.
+
+When building from the Redox build-system checkout, use its generated prefix:
+
+```sh
+export TARGET=armv7-unknown-redox
+export REDOXER_TOOLCHAIN="$REDOX_ROOT/prefix/armv7-unknown-redox/sysroot"
+redoxer env cargo check --target "$TARGET"
+```
+
+The generic `redoxer run`, `test`, and `exec` VM runner does not yet boot the
+Allwinner H3 SD-image flow. It reports this limitation instead of trying to
+boot an x86 BIOS/UEFI-style installer image. H3 runtime execution must use the
+production U-Boot + H3 loader acceptance harness until a dedicated Redoxer
+H3 runner is implemented.
+
 ## Host specific customizations
 
 `redoxer env` can be configured to compile host binaries by setting `TARGET` to the correct host target:
