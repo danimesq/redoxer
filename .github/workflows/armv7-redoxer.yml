@@ -39,15 +39,12 @@ jobs:
       - name: Verify the ARMv7 target is never routed to the generic VM
         run: |
           set -euo pipefail
-          cargo build --locked --bin redoxer
+          cargo build --bin redoxer
           set +e
-          TARGET=armv7-unknown-redox target/debug/redoxer run --help             > /tmp/armv7-redoxer-stdout.txt 2> /tmp/armv7-redoxer-stderr.txt
+          TARGET=armv7-unknown-redox target/debug/redoxer exec true \
+            > /tmp/armv7-redoxer-stdout.txt 2> /tmp/armv7-redoxer-stderr.txt
           status=$?
           set -e
-          # The command may reject --help before selecting the execution path.
-          # The unit tests exercise the explicit generic-runner guard.
-          if grep -q "generic disk/UEFI runner" /tmp/armv7-redoxer-stderr.txt; then
-            test "$status" -ne 0
-          else
-            echo "CLI invocation did not reach the ARMv7 runner guard; rely on unit tests." 
-          fi
+          test "$status" -ne 0
+          grep -q "ARMv7 Redox execution is not wired into the generic disk/UEFI runner" \
+            /tmp/armv7-redoxer-stderr.txt
