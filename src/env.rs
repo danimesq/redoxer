@@ -4,8 +4,11 @@ use anyhow::{anyhow, Context};
 
 use crate::{gnu_target, host_target, status_error, target, toolchain};
 
-fn target_is_64bit(target: &'static str) -> bool {
-    !matches!(&target[0..4], "i586" | "i686")
+fn target_is_64bit(target: &str) -> bool {
+    matches!(
+        target.split('-').next(),
+        Some("x86_64" | "aarch64" | "riscv64gc")
+    )
 }
 
 fn append_flag(buf: &mut String, flag: &'static str) {
@@ -117,6 +120,11 @@ pub fn command<S: AsRef<ffi::OsStr>>(program: S) -> anyhow::Result<process::Comm
     match target {
         "aarch64-unknown-redox" => append_flag(&mut cppflags, "-mno-outline-atomics"),
         "riscv64gc-unknown-redox" => append_flag(&mut cppflags, "-march=rv64gc -mabi=lp64d"),
+        // H3/Cortex-A7 uses the ARMv7-A EABI hard-float ABI.
+        "armv7-unknown-redox" => append_flag(
+            &mut cppflags,
+            "-march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard",
+        ),
         _ => {}
     }
     if is_lto {

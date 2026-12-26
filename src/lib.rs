@@ -18,6 +18,7 @@ const SUPPORTED_TARGETS: &[&str] = &[
     "aarch64-unknown-redox",
     "i586-unknown-redox",
     "i686-unknown-redox",
+    "armv7-unknown-redox",
     "riscv64gc-unknown-redox",
     "x86_64-unknown-linux-relibc",
     "aarch64-unknown-linux-relibc",
@@ -66,21 +67,21 @@ fn usage() {
 pub fn target() -> &'static str {
     let target_from_env = std::env::var("TARGET").unwrap_or_default();
 
-    // Allow compilation for host if explicitly requested
+    // Preserve the historical x86_64 default only when TARGET is unset.
+    if target_from_env.is_empty() {
+        return SUPPORTED_TARGETS[0];
+    }
+
+    // Allow compilation for the host if explicitly requested.
     if target_from_env == host_target() {
         return host_target();
     }
 
-    let index = if SUPPORTED_TARGETS.contains(&&*target_from_env) {
-        SUPPORTED_TARGETS
-            .iter()
-            .position(|t| **t == target_from_env)
-            .unwrap()
-    } else {
-        0usize
-    };
-
-    SUPPORTED_TARGETS[index]
+    SUPPORTED_TARGETS
+        .iter()
+        .copied()
+        .find(|supported| *supported == target_from_env)
+        .unwrap_or_else(|| panic!("Unsupported Redox target: {target_from_env}"))
 }
 
 pub fn gnu_target() -> &'static str {
